@@ -249,6 +249,16 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
 - 活体验证 17/17：四补丁点字节 + SLInit 桩（指向 rdpwrap.dll）+ 8 运行时变量；
 - 状态：Listener=Listening / Service=Installed / Version patch=fully supported。
 
+### 10.4 终态复核（2026-12-17 晚）
+
+- 全链路 QA：Install（活体 17/17）→ Verify → Uninstall（还原纯净：ServiceDll=termsrv.dll、
+  fDenyTSConnections=1、3389 停听）→ Install -SelfHeal（终态，自愈任务注册）；
+- 自愈任务终态注册（BootTrigger 延迟 PT2M + 每日 03:00，SYSTEM/最高权限）手动触发：
+  LastTaskResult=0，日志 `Refresh: 配置一致且补丁已生效，无需操作`；
+- 防火墙：3 条 RDP 入站规则 Enabled、Profile=Any（本机网络配置文件为 Public，仍被覆盖）；
+- 验证账户：GPT / HR 均为 Administrators（客户端 SKU 默认允许 RDP）；qwinsta 已见两账户
+  RDP 会话（Disc），登录通路正常。
+
 ## 11. 参考资料
 
 - stascorp/rdpwrap（原始项目，Apache-2.0）：`technical.txt`、`src-x86-x64-Fusix/RDPWrap.cpp`、`src-installer/RDPWInst.dpr`

@@ -12,6 +12,9 @@
    net localgroup "Remote Desktop Users" GPT /add    # 授权远程桌面（管理员默认可以）
    net localgroup "Remote Desktop Users" HR /add
    ```
+
+   > 本机实测（2026-12-17）：`GPT`、`HR` 均已在 `Administrators` 组（默认允许远程桌面），
+   > 上面的加组命令为幂等操作，可跳过；`qwinsta` 中两账户均已出现过 RDP 会话，登录通路正常。
 2. **确认 RDP 开启**：`Status` 应显示 `fDenyTSConnections=0`、`3389 监听: True`。
 3. **记下本机 IP**：`ipconfig`（例如 192.168.x.x）。
 
