@@ -200,7 +200,56 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
 **处置**：状态已完整评估（见 git 提交说明），目标状态由本工具 Install 重建；
 **设计修正**：工具一律不执行第三方安装 exe，改为 PE `.rsrc` 资源提取 + 原生 PowerShell 安装。
 
-## 10. 参考资料
+## 10. 安装实施事件记录（2026-12-17）
+
+### 10.1 Merge 转义 bug → ini 损坏 → wrapper 解析器堆溢出（已修复）
+
+**现象**：Install 后 TermService 崩溃循环（SCM 7034）；WER：`svchost.exe_TermService`，
+故障模块 `rdpwrap.dll 1.7.4.0`，偏移 `0x8fa3`，异常 `0xC0000005`。
+
+**定位**：
+1. 受控复现 harness：LoadLibrary rdpwrap.dll → 直接调用其 `ServiceMain` 导出（无需重启服务）；
+2. `LogFile` 重定向 + `rdpwrap.txt` 日志：崩溃点在 "Configuration file:" 之后、
+   "Initializing RDP Wrapper..." 之前 → INI_FILE 构造/解析阶段；
+3. 反汇编 `rdpwrap.dll+0x8fa3` = `rep stosb`（memset 类填充），目标指针无效；
+4. ini 差异二分：损坏的 `[10.0.26100.9818-SLInit]` 节整节挤成一行（含字面反斜杠转义序列，
+   且尾部粘连下一节头 `[10.0.26100.32230-SLInit]`，行长 ~300）。
+
+**根因**（两个 bug 叠加）：
+- **本工具 Merge-VersionSection**：替换串用了 C 风格转义（PowerShell 需反引号转义），
+  产出字面反斜杠 r/n 文本；
+- **wrapper 解析器**（stascorp IniFile.cpp 同源）：`Parse()` 对以 `[` 开头 `]` 结尾的行执行
+  `memcpy(SectionName[255], &line[1], lineLen-2)` —— 300 字符的"节名"直接堆溢出，
+  覆写相邻 INI_SECTION 的 VariablesCount/Variables 指针 → 后续查询 AV。
+
+**修复**：
+- Merge 改用 `[char]13+[char]10` 显式构造 CRLF（消除转义歧义）；
+- 新增 `Test-MergedIniSanity` 门禁：行长 >300、`[` 开头非 `]` 结尾、字面反斜杠转义序列、
+  必需节键（12 主键 + 8 SLInit 键 + PatchCodes/SLInit/Main）——任一不过即拒绝写入；
+- 恢复干净捆绑 ini 后重装 → 服务正常、活体验证 17/17。
+
+**附带发现**（上游解析器弱点，记录备查）：
+- `FillVariable` 的 `memcpy(..., StrSize-(i-1))` 比正确值多 2 字节（短值时落到零填充区，未爆）；
+- `GetFileStringFromNum` 行长上限 512（超长行被静默忽略）；
+- 节名上限 255（无校验）——本次崩溃的放大点。
+
+### 10.2 活体验证/自愈任务的小修
+
+- `LiveVerify`：`IntPtr` 到 `[uint64]` 直接强转失败（用 `.ToInt64()`）；hashtable 用
+  `.PSObject.Properties.Name` 迭代混入适配器属性（改 `.Keys`）；单字节补丁被 PS 解包为标量
+  （`@(...)` 强制数组）。
+- `SelfHeal`：`New-ScheduledTaskTrigger -AtStartup` 的 `Delay` 属性序列化为 `00:02:00`
+  （schema 需 `PT2M`）→ 改为 cmdlet 注册后导出 XML、插入 `<Delay>PT2M</Delay>` 重注册。
+- 自愈任务实测：SYSTEM 运行 `Refresh -Quiet`，`LastTaskResult=0`，日志正常。
+
+### 10.3 本机安装结果
+
+- termsrv 数值版本 10.0.26100.9818（社区 ini 已覆盖）→ 捆绑 ini 直接生效；
+- OffsetFinder 扫描与社区节交叉比对一致（scan+known-good）；
+- 活体验证 17/17：四补丁点字节 + SLInit 桩（指向 rdpwrap.dll）+ 8 运行时变量；
+- 状态：Listener=Listening / Service=Installed / Version patch=fully supported。
+
+## 11. 参考资料
 
 - stascorp/rdpwrap（原始项目，Apache-2.0）：`technical.txt`、`src-x86-x64-Fusix/RDPWrap.cpp`、`src-installer/RDPWInst.dpr`
 - sebaxakerhtc/rdpwrap（维护分支，RDP Wrapper v1.7.4）+ sebaxakerhtc/rdpwrap.ini（社区数据库）
