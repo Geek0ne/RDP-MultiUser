@@ -106,6 +106,8 @@ RDP-MultiUser/
 - **更新后变回单会话？** termsrv 新版本不在 ini → 运行 `Refresh`（或等每日自愈任务）。
 - **`Listener state: not supported`？** ini 缺当前版本节 → `Refresh` 动态生成。
 - **Server 版？** 不适用（预检会拒绝）——Server 自带 RDS 多会话。
+- **移动/重命名了项目目录？** 自愈任务记录的是注册时的脚本绝对路径；移动后运行
+  `.\RDP-MultiUser.ps1 SelfHealTask`（或重新 `Install -Yes -SelfHeal`）按新路径重注册即可。
 - **许可问题？** 客户端 SKU 多并发会话涉及 RDS CAL 授权条款，个人/实验室场景自行评估。
 
 ## 已验证环境
