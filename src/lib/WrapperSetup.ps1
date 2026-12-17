@@ -11,9 +11,18 @@ function Set-ServiceDllValue {
     param([parameter(Mandatory)][string]$Value)
     $path = 'HKLM:\SYSTEM\CurrentControlSet\Services\TermService\Parameters'
     if (-not (Test-Path -LiteralPath $path)) { throw "注册表键不存在: $path" }
-    $cur = Get-Item -LiteralPath $path
-    if ($cur.GetValueKind('ServiceDll')) { $cur.DeleteValue('ServiceDll') }
-    New-ItemProperty -LiteralPath $path -Name ServiceDll -Value $Value -PropertyType ExpandString -Force | Out-Null
+    $kind = (Get-Item -LiteralPath $path).GetValueKind('ServiceDll')
+    if ($null -ne $kind -and $kind.ToString() -eq 'ExpandString') {
+        Set-ItemProperty -LiteralPath $path -Name ServiceDll -Value $Value
+    } else {
+        # 类型不符或不存在：显式 .NET 可写句柄（删除 + 重建）
+        $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
+        $k = $base.OpenSubKey('SYSTEM\CurrentControlSet\Services\TermService\Parameters', $true)
+        if (-not $k) { $base.Close(); throw "注册表键不存在: $path" }
+        if ($k.GetValueKind('ServiceDll')) { $k.DeleteValue('ServiceDll') }
+        $k.SetValue('ServiceDll', $Value, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+        $k.Close(); $base.Close()
+    }
 }
 
 function Set-TerminalServerConfig {
@@ -73,22 +82,16 @@ function Ensure-TermServiceDependencies {
 
 function Get-DependentServices {
     param([parameter(Mandatory)][string]$Name)
-    # sc.exe enumdepend 列出依赖指定服务的服务
+    # 注册表枚举：所有 DependOnService 含 $Name 的服务（比 sc enumdepend 解析更稳）
     $result = New-Object System.Collections.Generic.List[string]
-    try {
-        $out = & sc.exe enumdepend= $Name 2>$null
-        foreach ($line in $out) {
-            $t = ($line -replace '^\s+', '' -replace '\s+$', '')
-            if ($t -match '^SERVICE_NAME:\s*([A-Za-z0-9_]+)$') {
-                $svcName = $Matches[1]
-                if ($svcName -ne $Name -and $result -notcontains $svcName) { $result.Add($svcName) }
-            }
-            elseif ($t -match '^([A-Za-z0-9_]+)$' -and $t -notmatch '^(DEPENDENCIES|SERVICES|SERVICE_NAME)$') {
-                # enumdepend 的纯名字行（无 SERVICE_NAME 前缀的变体输出）
-                if ($result -notcontains $t) { $result.Add($t) }
-            }
+    $svcRoot = 'HKLM:\SYSTEM\CurrentControlSet\Services'
+    foreach ($k in Get-ChildItem -LiteralPath $svcRoot -ErrorAction SilentlyContinue) {
+        $d = (Get-ItemProperty -LiteralPath $k.PSPath -Name DependOnService -ErrorAction SilentlyContinue).DependOnService
+        if ($d) {
+            $arr = @($d)
+            if (($arr -contains $Name) -and ($k.PSChildName -ne $Name)) { $result.Add($k.PSChildName) }
         }
-    } catch { }
+    }
     return $result.ToArray()
 }
 

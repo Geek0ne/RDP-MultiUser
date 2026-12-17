@@ -40,6 +40,24 @@ function Get-RegValueInfo {
     return [ordered]@{ path = $Path; name = $Name; existed = $true; type = $kind.ToString(); value = $item.GetValue($Name) }
 }
 
+function Remove-RegValue {
+    param(
+        [parameter(Mandatory)][string]$Path,
+        [parameter(Mandatory)][string]$Name
+    )
+    # 显式 .NET RegistryKey 可写句柄删除（Provider 句柄的 DeleteValue 在部分键上被拒）
+    $hive = $null
+    $sub = $null
+    if ($Path -like 'HKLM:\*') { $hive = [Microsoft.Win32.RegistryHive]::LocalMachine; $sub = $Path.Substring(6) }
+    elseif ($Path -like 'HKCU:\*') { $hive = [Microsoft.Win32.RegistryHive]::CurrentUser; $sub = $Path.Substring(6) }
+    elseif ($Path -like 'HKCR:\*') { $hive = [Microsoft.Win32.RegistryHive]::ClassesRoot; $sub = $Path.Substring(6) }
+    else { throw "不支持的注册表根: $Path" }
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, [Microsoft.Win32.RegistryView]::Registry64)
+    $k = $base.OpenSubKey($sub, $true)
+    if (-not $k) { $base.Close(); throw "键不存在: $Path" }
+    $k.DeleteValue($Name)
+    $k.Close(); $base.Close()
+}
 function Set-RegValueInfo {
     param([parameter(Mandatory)][object]$Info)
     if (-not $Info.existed) { return }
@@ -47,14 +65,8 @@ function Set-RegValueInfo {
     $type = $kindMap[[string]$Info.type]
     if (-not $type) { $type = 'String' }
     if (-not (Test-Path -LiteralPath $Info.path)) { New-Item -Path $Info.path -Force | Out-Null }
-    $current = (Get-Item -LiteralPath $Info.path).GetValueKind($Info.name)
-    if ($null -ne $current -and $current.ToString() -eq $type) {
-        Set-ItemProperty -LiteralPath $Info.path -Name $Info.name -Value $Info.value
-    } else {
-        # 类型不同：先删后建
-        if ($null -ne $current) { (Get-Item -LiteralPath $Info.path).DeleteValue($Info.name) }
-        New-ItemProperty -LiteralPath $Info.path -Name $Info.name -Value $Info.value -PropertyType $type -Force | Out-Null
-    }
+    # New-ItemProperty -Force 对存在/不存在的值均可靠（实测 Get-Item.DeleteValue 在部分键上被拒）
+    New-ItemProperty -LiteralPath $Info.path -Name $Info.name -Value $Info.value -PropertyType $type -Force | Out-Null
 }
 
 # ---------------------------------------------------------------------------
@@ -183,7 +195,7 @@ function Restore-InstallBackup {
             Set-RegValueInfo -Info $r
         } else {
             $item = Get-Item -LiteralPath $r.path -ErrorAction SilentlyContinue
-            if ($item -and ($item.GetValueKind($r.name))) { $item.DeleteValue($r.name) }
+            if ($item -and ($item.GetValueKind($r.name))) { Remove-RegValue -Path $r.path -Name $r.name }
         }
         Write-Host ("  注册表 {0}\{1} = {2}" -f $r.path, $r.name, $(if ($r.existed) { $r.value } else { '(删除)' }))
     }
