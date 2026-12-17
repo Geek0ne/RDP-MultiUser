@@ -256,8 +256,9 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
 - 自愈任务终态注册（BootTrigger 延迟 PT2M + 每日 03:00，SYSTEM/最高权限）手动触发：
   LastTaskResult=0，日志 `Refresh: 配置一致且补丁已生效，无需操作`；
 - 防火墙：3 条 RDP 入站规则 Enabled、Profile=Any（本机网络配置文件为 Public，仍被覆盖）；
-- 验证账户：GPT / HR 均为 Administrators（客户端 SKU 默认允许 RDP）；qwinsta 已见两账户
-  RDP 会话（Disc），登录通路正常。
+- 验证账户：`GOV\GPT` / `GOV\HR` 均为 Administrators（默认允许 RDP）；LocalSessionManager 事件证实
+  双用户 RDP-Tcp 会话共存（GPT id=2，15:44 自远程 172.30.24.36 重连成功；HR id=6 本地连接）——
+  机器级 RDP 通路与多会话共存已有事件级证据，登录链路正常。
 
 ## 11. 参考资料
 
