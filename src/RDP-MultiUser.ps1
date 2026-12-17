@@ -310,6 +310,13 @@ function Do-Install {
     foreach ($c in $merge.Changes) { Write-Info ("    {0}" -f $c) }
 
     $finalIniPath = Join-Path $WrapperDir 'rdpwrap.ini'
+    # ---- 应用（先停服务，释放可能的 rdpwrap.dll 占用）----
+    if (-not $NoRestart) {
+        Write-Info '  停止 TermService（应用配置）...'
+        Stop-ServiceTree -Name 'TermService' | Out-Null
+    }
+
+    # wrapper 文件
     if (-not (Test-Path -LiteralPath $WrapperDir)) { New-Item -ItemType Directory -Path $WrapperDir -Force | Out-Null }
     Copy-Item -LiteralPath $dll -Destination (Join-Path $WrapperDir 'rdpwrap.dll') -Force
     if ($iniChanged) {
@@ -329,32 +336,21 @@ function Do-Install {
     $fw = Set-RdpFirewall -Enable $true
     Write-Info ("  防火墙规则组启用 (netsh exit={0})" -f $fw.ExitCode)
 
-    # 重启服务
-    $needsRestart = (-not $s.Wrapper.Installed) -or $iniChanged -or $Force
-    if (-not $needsRestart) {
-        # 已安装且 ini 无变更 → 检查是否已实际生效（活体）
-        $svcState = (Get-CimInstance Win32_Service -Filter "Name='TermService'").State
-        if ($svcState -ne 'Running') { $needsRestart = $true }
-        else {
-            $preLive = Test-RdpPatchLive -IniPath $finalIniPath -Version $scan.Version
-            if (-not $preLive.AllPassed) { $needsRestart = $true }
-        }
-    }
+    # 启动服务
     if ($NoRestart) {
-        Write-Warn2 '  -NoRestart: 跳过服务重启（配置将在下次 TermService 启动时生效）'
-    } elseif ($needsRestart) {
-        Write-Warn2 '  重启 TermService ...'
-        $r = Restart-TermService
-        Write-Info ("    TermService: {0} (pid {1})" -f $r.State, $r.ProcessId)
-        Start-Sleep -Seconds 3
-        if ($r.State -eq 'Running') {
-            Write-Info '== 活体验证 =='
-            $live = Test-RdpPatchLive -IniPath $finalIniPath -Version $scan.Version
-            Format-LiveVerify $live
-            if (-not $live.AllPassed) { Write-Warn2 '  活体验证有未通过项 —— 运行 Verify 查看，或 Restart 后重试' }
-        }
+        Write-Warn2 '  -NoRestart: 跳过服务启动（配置将在下次 TermService 启动时生效）'
     } else {
-        Write-Info '  无变更，跳过重启'
+        Start-Service -Name TermService -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        Start-Service -Name UmRdpService -ErrorAction SilentlyContinue
+        Start-Sleep -Seconds 2
+        $tsSvc = Get-CimInstance Win32_Service -Filter "Name='TermService'"
+        Write-Info ("    TermService: {0} (pid {1})" -f $tsSvc.State, [int]$tsSvc.ProcessId)
+        Start-Sleep -Seconds 2
+        Write-Info '== 活体验证 =='
+        $live = Test-RdpPatchLive -IniPath $finalIniPath -Version $scan.Version
+        Format-LiveVerify $live
+        if (-not $live.AllPassed) { Write-Warn2 '  活体验证有未通过项 —— 运行 Verify 查看，或重启后重试' }
     }
 
     if ($DoSelfHeal) {

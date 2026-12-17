@@ -226,12 +226,26 @@ function Restore-InstallBackup {
         Write-Host "  计划任务 $taskName -> 从 XML 还原"
     }
 
-    # 6) wrapper 目录
+    # 6) 重启服务（先释放可能占用的 rdpwrap.dll 模块）
+    Write-Host '  重启 TermService ...'
+    Stop-Service -Name TermService -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    Start-Service -Name TermService -ErrorAction SilentlyContinue
+    Start-Service -Name UmRdpService -ErrorAction SilentlyContinue
+
+    # 7) wrapper 目录/文件
     $wDir = $m.wrapper.dir
     if (-not $m.wrapper.existed) {
-        if (Test-Path -LiteralPath $wDir) { Remove-Item -LiteralPath $wDir -Recurse -Force; Write-Host "  wrapper 目录 -> 删除（安装前不存在）" }
+        if (Test-Path -LiteralPath $wDir) {
+            $removed = $false
+            for ($try = 0; $try -lt 5; $try++) {
+                try { Remove-Item -LiteralPath $wDir -Recurse -Force -ErrorAction Stop; $removed = $true; break }
+                catch { Start-Sleep -Seconds 2 }
+            }
+            if ($removed) { Write-Host '  wrapper 目录 -> 删除（安装前不存在）' }
+            else { Write-Host ("  wrapper 目录删除失败（被占用？）: {0}" -f $wDir) -ForegroundColor Yellow }
+        }
     } else {
-        # 还原备份的文件
         foreach ($f in $m.wrapper.files) {
             $src = Join-Path $BackupDir $f.name
             if (Test-Path -LiteralPath $src) {
@@ -239,15 +253,8 @@ function Restore-InstallBackup {
                 Copy-Item -LiteralPath $src -Destination (Join-Path $wDir $f.name) -Force
             }
         }
-        Write-Host "  wrapper 文件 -> 从备份还原"
+        Write-Host '  wrapper 文件 -> 从备份还原'
     }
-
-    # 7) 重启服务
-    Write-Host '  重启 TermService ...'
-    Stop-Service -Name TermService -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 2
-    Start-Service -Name TermService -ErrorAction SilentlyContinue
-    Start-Service -Name UmRdpService -ErrorAction SilentlyContinue
 
     Write-Host "  恢复完成。" -ForegroundColor Green
 }
