@@ -133,36 +133,82 @@ function Get-SectionBlock {
     return $null
 }
 
+function ConvertTo-NormalIniLines {
+    param([string[]]$Lines)
+    # 规范化 key=value（去 = 两侧空格、去注释、排序），用于节内容比较
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($l in $Lines) {
+        $t = $l.Trim()
+        if (-not $t -or $t.StartsWith(';') -or $t.StartsWith('!')) { continue }
+        $eq = $t.IndexOf('=')
+        if ($eq -lt 1) { $out.Add($t); continue }
+        $k = $t.Substring(0, $eq).Trim()
+        $v = $t.Substring($eq + 1).Trim()
+        $out.Add(($k + '=' + $v))
+    }
+    return @($out | Sort-Object)
+}
+function Test-MergedIniSanity {
+    param([string]$IniText, [string]$Version)
+    # 合并后健全性校验：防字面转义/超长行/缺键（历史上 Merge 曾产出损坏 ini 导致 wrapper 解析崩溃）
+    $problems = New-Object System.Collections.Generic.List[string]
+    $lineNo = 0
+    foreach ($line in ($IniText -split "`r?`n")) {
+        $lineNo++
+        $t = $line.Trim()
+        if ($t.Length -gt 300) { $problems.Add(("line {0} too long ({1})" -f $lineNo, $t.Length)) }
+        if ($t.StartsWith('[') -and -not $t.EndsWith(']')) { $problems.Add(("line {0} open-bracket section: '{1}'" -f $lineNo, $t.Substring(0, [Math]::Min(60, $t.Length)))) }
+        if ($t -match '\\\\r\\\\n') { $problems.Add(("line {0} contains backslash-r-backslash-n sequence" -f $lineNo)) }
+    }
+    $sec = Get-IniSection -Text $IniText -Section $Version
+    $requiredMain = @('LocalOnlyPatch.x64','LocalOnlyOffset.x64','LocalOnlyCode.x64','SingleUserPatch.x64','SingleUserOffset.x64','SingleUserCode.x64','DefPolicyPatch.x64','DefPolicyOffset.x64','DefPolicyCode.x64','SLInitHook.x64','SLInitOffset.x64','SLInitFunc.x64')
+    foreach ($k in $requiredMain) { if (-not $sec.ContainsKey($k)) { $problems.Add(("[{0}] missing {1}" -f $Version, $k)) } }
+    $slSec = Get-IniSection -Text $IniText -Section ($Version + '-SLInit')
+    $requiredSL = @('bInitialized.x64','bServerSku.x64','lMaxUserSessions.x64','bAppServerAllowed.x64','bRemoteConnAllowed.x64','bMultimonAllowed.x64','ulMaxDebugSessions.x64','bFUSEnabled.x64')
+    foreach ($k in $requiredSL) { if (-not $slSec.ContainsKey($k)) { $problems.Add(("[{0}-SLInit] missing {1}" -f $Version, $k)) } }
+    foreach ($s in @('PatchCodes','SLInit','Main')) {
+        if ($IniText -notmatch ('(?m)^\[' + [regex]::Escape($s) + '\]')) { $problems.Add(("missing [{0}] section" -f $s)) }
+    }
+    return $problems.ToArray()
+}
+
 function Merge-VersionSection {
     [OutputType([pscustomobject])]
     param(
         [parameter(Mandatory)][string]$IniText,
         [parameter(Mandatory)][string]$SectionText
     )
+    $crlf = [string]::Join('', ([char]13, [char]10))   # 显式 CRLF，避免转义歧义
     $blocks = New-Object System.Collections.Generic.List[object]
     foreach ($line in ($SectionText -split "`r?`n")) {
         $t = $line.Trim()
         if ($t -match '^\[(.+)\]$') { $blocks.Add([pscustomobject]@{ Name = $Matches[1]; Lines = (New-Object System.Collections.Generic.List[string]) }) }
         elseif ($blocks.Count -gt 0 -and $t -ne '') { $blocks[$blocks.Count - 1].Lines.Add($t) }
     }
+    if ($blocks.Count -eq 0) { throw 'Merge: SectionText 无有效节' }
     $result = $IniText.TrimEnd()
     $changes = New-Object System.Collections.Generic.List[string]
     foreach ($b in $blocks) {
         $existing = Get-SectionBlock -IniText $result -Section $b.Name
-        $newBody = @($b.Lines | Where-Object { $_ -and -not $_.StartsWith(';') -and -not $_.StartsWith('!') } | Sort-Object)
+        $newBody = ConvertTo-NormalIniLines $b.Lines
         if ($existing) {
-            $oldBody = @(($existing -split "`r?`n" | Select-Object -Skip 1) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith(';') -and -not $_.StartsWith('!') } | Sort-Object)
+            $oldBody = ConvertTo-NormalIniLines (($existing -split "`r?`n") | Select-Object -Skip 1)
             $same = ($oldBody.Count -eq $newBody.Count)
             if ($same) { for ($i = 0; $i -lt $oldBody.Count; $i++) { if ($oldBody[$i] -cne $newBody[$i]) { $same = $false; break } } }
             if ($same) { $changes.Add(('{0} (一致)' -f $b.Name)); continue }
             $pattern = '(?ms)^\[' + [regex]::Escape($b.Name) + '\][ \t]*\r?\n.*?(?=^\[|\z)'
-            $replacement = ('[' + $b.Name + "]\r\n" + ($newBody -join "`r\n") + "`r\n")
+            $replacement = ('[' + $b.Name + ']' + $crlf + ($newBody -join $crlf) + $crlf)
             $result = [regex]::Replace($result, $pattern, { param($mm) $replacement })
             $changes.Add(('{0} (已替换)' -f $b.Name))
         } else {
-            $result = $result.TrimEnd() + "`r\n`r\n[" + $b.Name + "]\r\n" + ($newBody -join "`r\n") + "`r\n"
+            $result = $result.TrimEnd() + $crlf + $crlf + '[' + $b.Name + ']' + $crlf + ($newBody -join $crlf) + $crlf
             $changes.Add(('{0} (已追加)' -f $b.Name))
         }
+    }
+    $verName = ($blocks[0].Name -replace '-SLInit$', '')
+    $sanity = Test-MergedIniSanity -IniText $result -Version $verName
+    if ($sanity.Count -gt 0) {
+        throw ('Merge 后 ini 校验失败: ' + ($sanity -join '; '))
     }
     return [pscustomobject]@{ Text = $result; Changes = $changes.ToArray() }
 }
@@ -170,6 +216,7 @@ function Merge-VersionSection {
 # ---------------------------------------------------------------------------
 # 预检
 # ---------------------------------------------------------------------------
+
 function Invoke-Preflight {
     param([parameter(Mandatory)][object]$Status)
     $problems = New-Object System.Collections.Generic.List[string]
@@ -284,6 +331,15 @@ function Do-Install {
 
     # 重启服务
     $needsRestart = (-not $s.Wrapper.Installed) -or $iniChanged -or $Force
+    if (-not $needsRestart) {
+        # 已安装且 ini 无变更 → 检查是否已实际生效（活体）
+        $svcState = (Get-CimInstance Win32_Service -Filter "Name='TermService'").State
+        if ($svcState -ne 'Running') { $needsRestart = $true }
+        else {
+            $preLive = Test-RdpPatchLive -IniPath $finalIniPath -Version $scan.Version
+            if (-not $preLive.AllPassed) { $needsRestart = $true }
+        }
+    }
     if ($NoRestart) {
         Write-Warn2 '  -NoRestart: 跳过服务重启（配置将在下次 TermService 启动时生效）'
     } elseif ($needsRestart) {
@@ -309,7 +365,7 @@ function Do-Install {
     Write-Ok ''
     Write-Ok '== 安装完成 =='
     Write-Info '  用户验证: 见 docs\VERIFICATION.md（两个用户并发 mstsc 登录 + qwinsta 查看会话）'
-    Write-Info '  还原方法: .\RDP-MultiUser.ps1 Uninstall   (备份: {0})' -f $backup
+    Write-Ok ('  还原方法: .\RDP-MultiUser.ps1 Uninstall   (备份: {0})' -f $backup)
 }
 
 function Do-Refresh {

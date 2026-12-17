@@ -92,8 +92,8 @@ function Test-RdpPatchLive {
         Add-Check2 'termsrv-loaded' $false '未找到 termsrv.dll 模块'
         return [pscustomobject]@{ AllPassed = $false; Checks = $checks.ToArray(); Note = 'termsrv 未加载' }
     }
-    Add-Check2 'termsrv-loaded' $true ("{0} @ 0x{1:X}" -f $termMod.FileName, [uint64]$termMod.BaseAddress)
-    Add-Check2 'rdpwrap-loaded' ($null -ne $wrapMod) $(if ($wrapMod) { "0x{0:X}" -f [uint64]$wrapMod.BaseAddress } else { 'rdpwrap.dll 未加载' })
+    Add-Check2 'termsrv-loaded' $true ("{0} @ 0x{1:X}" -f $termMod.FileName, [uint64]$termMod.BaseAddress.ToInt64())
+    Add-Check2 'rdpwrap-loaded' ($null -ne $wrapMod) $(if ($wrapMod) { "0x{0:X}" -f [uint64]$wrapMod.BaseAddress.ToInt64() } else { 'rdpwrap.dll 未加载' })
 
     $base = [IntPtr]$termMod.BaseAddress
 
@@ -111,19 +111,20 @@ function Test-RdpPatchLive {
         Add-Check2 'OpenProcess' $false "err=$([Runtime.InteropServices.Marshal]::GetLastWin32Error())"
         return [pscustomobject]@{ AllPassed = $false; Checks = $checks.ToArray(); Note = 'OpenProcess 失败' }
     }
-    Add-Check2 'OpenProcess' $true ("handle=0x{0:X}" -f [uint64]$h)
+    Add-Check2 'OpenProcess' $true ("handle=0x{0:X}" -f [uint64]$h.ToInt64())
 
     try {
         foreach ($pt in @('LocalOnly', 'SingleUser', 'DefPolicy')) {
             $p = $plan.$pt
-            if (-not $p.Enabled -or -not $p.PatchBytes) { continue }
+            if (-not $p.Enabled -or (@($p.PatchBytes).Count -eq 0)) { continue }
             $off = [Convert]::ToUInt32($p.Offset, 16)
-            $len = $p.PatchBytes.Length
+            $patchBytes = @($p.PatchBytes)
+            $len = $patchBytes.Count
             $addr = [IntPtr]::Add($base, [uint32]$off)
             $live = Read-TargetBytes -Handle $h -Address $addr -Length $len
             if ($null -eq $live) { Add-Check2 ("{0}:read" -f $pt) $false "读取 0x$($p.Offset) 失败"; continue }
             $liveHex = ($live | ForEach-Object { $_.ToString('X2') }) -join ' '
-            $wantHex = ($p.PatchBytes | ForEach-Object { $_.ToString('X2') }) -join ' '
+            $wantHex = ($patchBytes | ForEach-Object { $_.ToString('X2') }) -join ' '
             $ok = ($liveHex -eq $wantHex)
             Add-Check2 ("{0}:patched" -f $pt) $ok ("off=0x{0:X} 期望[{1}] 实际[{2}]" -f $off, $wantHex, $liveHex)
         }
@@ -137,14 +138,14 @@ function Test-RdpPatchLive {
                 $imm = [BitConverter]::ToInt64($stub, 2)
                 $inWrap = $false
                 if ($wrapMod) {
-                    $wBase = [uint64]$wrapMod.BaseAddress
+                    $wBase = [uint64]$wrapMod.BaseAddress.ToInt64()
                     $inWrap = ($imm -ge $wBase) -and ($imm -lt ($wBase + $wrapMod.ModuleMemorySize))
                 }
                 Add-Check2 'SLInit:stub' ($isStub -and $inWrap) ("off=0x{0:X} stub={1} imm=0x{2:X} 指向rdpwrap={3}" -f $off, $(if ($isStub) { 'OK' } else { 'MISMATCH' }), $imm, $inWrap)
             } else { Add-Check2 'SLInit:stub' $false '读取失败' }
         }
 
-        foreach ($k in $plan.SLInitVars.PSObject.Properties.Name) {
+        foreach ($k in @($plan.SLInitVars.Keys)) {
             $v = $plan.SLInitVars.$k
             $rva = [Convert]::ToUInt32($v.Rva, 16)
             $addr = [IntPtr]::Add($base, [uint32]$rva)
