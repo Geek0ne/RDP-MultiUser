@@ -1,0 +1,9 @@
+# 研究材料中的大二进制/压缩包（本地留档，不入库）
+research/refs/*.zip
+research/refs/*.exe
+research/refs/rdpwrap-v162-extracted/
+research/refs/sebaxakerhtc-rdpwrap.ini
+
+# 运行时产物
+logs/
+*.log
