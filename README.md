@@ -24,7 +24,28 @@
 - 管理员权限（自动提权）
 - Windows PowerShell 5.1+（系统自带）
 
-## 快速开始
+## 图形界面（推荐：单文件 EXE）
+
+`dist\RDP-MultiUser.exe` 是**单文件、免安装、可放任意目录**的完整程序：13 个运行所需资源
+（主脚本 + 9 个库 + rdpwrap.ini + known-good.json + rdpwrap.dll）已压缩内嵌，不再依赖仓库的
+`src\` / `data\` 目录。双击后按提示提权，界面上点按钮即可：
+
+- **启用多用户远程桌面（安装 + 自愈）**：一键安装并使开机自愈生效
+- **停用并还原系统**：用安装前备份还原
+- **重新生成配置 / 活体验证 / 刷新状态**：对应 CLI 的 `Refresh` / `Verify` / `Status`
+- **开机自愈任务**复选框：注册/删除 SYSTEM 计划任务（开机 + 每日）
+
+无头模式（脚本/诊断）：`RDP-MultiUser.exe --run Status|Verify|...`、`--extract`（只释放内嵌资源并打印运行时路径）。
+
+**运行时目录**：首次启动把内嵌资源释放到 `%ProgramData%\RDP-MultiUser\app`（不可写时退到
+`%LOCALAPPDATA%\RDP-MultiUser\app`），按 SHA256 校验，缺失或变动才重写。自愈任务也指向该固定目录——
+**移动、重命名、删除 EXE 后，已经安装的服务和开机自愈照常工作**；GUI 启动时会检测并自动把旧路径任务重注册到新目录。
+
+从源码重建：`powershell -NoProfile -ExecutionPolicy Bypass -File src\gui\build.ps1`
+（先运行 `Generate-Resources.ps1` 生成内嵌资源，再用 .NET Framework 4 的 `csc.exe` 编译，
+需 Windows 自带 `csc`；生成文件 `EmbeddedResources.g.cs` 不入仓库）。
+
+## 快速开始（PowerShell 直接调用）
 
 ```powershell
 cd src
@@ -106,8 +127,10 @@ RDP-MultiUser/
 - **更新后变回单会话？** termsrv 新版本不在 ini → 运行 `Refresh`（或等每日自愈任务）。
 - **`Listener state: not supported`？** ini 缺当前版本节 → `Refresh` 动态生成。
 - **Server 版？** 不适用（预检会拒绝）——Server 自带 RDS 多会话。
-- **移动/重命名了项目目录？** 自愈任务记录的是注册时的脚本绝对路径；移动后运行
-  `.\RDP-MultiUser.ps1 SelfHealTask`（或重新 `Install -Yes -SelfHeal`）按新路径重注册即可。
+- **移动/删除了 EXE 或项目目录？** 不影响——单文件 EXE 把资源释放到固定的
+  `%ProgramData%\RDP-MultiUser\app`，自愈任务也指向该路径；GUI 启动时自动修正旧任务路径。
+  如果只用 PowerShell 脚本方式（`src\RDP-MultiUser.ps1`）且移动了仓库，才需要手动运行
+  `SelfHealTask` 或重新安装。
 - **许可问题？** 客户端 SKU 多并发会话涉及 RDS CAL 授权条款，个人/实验室场景自行评估。
 
 ## 已验证环境

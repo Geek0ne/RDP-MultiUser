@@ -7,3 +7,6 @@ research/refs/sebaxakerhtc-rdpwrap.ini
 # 运行时产物
 logs/
 *.log
+
+# 构建时由 Generate-Resources.ps1 自动生成，不入仓库（build.ps1 每次重建）
+src/gui/EmbeddedResources.g.cs

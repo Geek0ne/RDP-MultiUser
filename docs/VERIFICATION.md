@@ -4,6 +4,21 @@
 > 本机现状（2026-12-17）：Wrapper 已安装，TermService 运行中，3389 监听，
 > 活体验证 17/17（LocalOnly/SingleUser/DefPolicy/SLInit + 8 个运行时变量）。
 
+## 0a. 单文件 EXE 自检（2026-12-17）
+
+`dist\RDP-MultiUser.exe` 内嵌全部 13 个资源，可复制到任意目录、甚至改名后运行：
+
+```powershell
+Copy-Item dist\RDP-MultiUser.exe "$env:TEMP\RDP-Test\Tool.exe"
+& "$env:TEMP\RDP-Test\Tool.exe" --extract     # 打印 C:\ProgramData\RDP-MultiUser\app，返回码 0
+& "$env:TEMP\RDP-Test\Tool.exe" --run Status  # 应显示 Listener=Listening / Service=Installed
+& "$env:TEMP\RDP-Test\Tool.exe" --run Verify  # 17/17 PASS，返回码 0
+```
+
+自检点：把 EXE 移到别的目录、改名、甚至删除原仓库后，以上命令仍应通过；GUI 启动时会自动检查
+`RDP-MultiUser SelfHeal` 计划任务是否指向 `%ProgramData%\RDP-MultiUser\app\src\RDP-MultiUser.ps1`，
+不是则自动重注册。
+
 ## 0. 准备（一次性）
 
 1. **确认两个带密码的账户**（本机已有 `GPT`、`HR`；密码必须非空，RDP 默认不接受空密码）：
