@@ -1,111 +1,134 @@
-{
-  "schema": 1,
-  "updatedAt": "2026-12-17",
-  "wrapper": {
-    "name": "RDP Wrapper Library (sebaxakerhtc mod)",
-    "sourceRepo": "https://github.com/sebaxakerhtc/rdpwrap",
-    "releaseTag": "v1.8.6.1",
-    "zipUrl": "https://github.com/sebaxakerhtc/rdpwrap/releases/download/v1.8.6.1/RDPWrapMod-v1.8.6.1.zip",
-    "zipSha256": "F3BFDF31924A46922E81C85CF8C61041900783C005A244344D973505B092282E",
-    "rdpwInstExeSha256": "645DF026AB025BB7D75E8CA1B2D4EF2BB217B479D7E468321ADAE5077413A809",
-    "extraction": {
-      "method": "PE .rsrc RCDATA named resources (no third-party exe execution)",
-      "resourceName": "RDPW64",
-      "note": "DATA_ENTRY.OffsetToData 为镜像基址 RVA；目录/名称指针为 .rsrc 相对偏移"
-    },
-    "rdpwrapDll": {
-      "fileVersion": "1.7.4.0",
-      "productName": "RDP Host Support",
-      "fileDescription": "Terminal Services Wrapper Library",
-      "size": 117248,
-      "sha256": "75FB4394EF5B8D1E7C74DFC61424101582ECDC406060CAA9D66ADEA2AC8B37F8",
-      "bundledAt": "data/bin/rdpwrap.dll"
-    },
-    "installerCli": {
-      "-i": "install (Program Files)", "-i -s": "install (System32)", "-i -o": "online ini",
-      "-u": "uninstall", "-u -k": "uninstall keep settings", "-w [url]": "update ini", "-r": "restart TermService",
-      "sourceRef": "sebaxakerhtc/rdpwrap src-installer/RDPWInst.dpr (RDP Wrapper Library v1.7.4 / Installer v2.6)"
-    }
-  },
-  "alternativeInstaller": {
-    "releaseTag": "v1.8.9.9",
-    "exeUrl": "https://github.com/sebaxakerhtc/rdpwrap/releases/download/v1.8.9.9/RDPW_Installer.exe",
-    "exeSha256": "932BCF6C68E34FB99FFAFB5AE62A1473FE761D961034CB5630DC3A9BA9155CCB",
-    "warning": "GUID 命名 RCDATA 资源（内容疑似压缩）；无参调用曾触发卸载流程（2026-12-17 实测）。本工具不执行该 exe；如需资源提取需先逆向其解包逻辑。"
-  },
-  "communityIni": {
-    "repo": "sebaxakerhtc/rdpwrap.ini",
-    "rawUrl": "https://raw.githubusercontent.com/sebaxakerhtc/rdpwrap.ini/master/rdpwrap.ini",
-    "bundledPath": "data/rdpwrap.ini",
-    "bundledSha256": "E7FEE479D5F85390FE7AD3384ACD893C4401456D81C4AC99BEA7CB89E6D84002",
-    "bundledUpdated": "2026-11-16",
-    "note": "整个文件替换式更新（勿只追加单节）；[PatchCodes] 字典必须完整"
-  },
-  "patchPatterns": {
-    "localOnly": {
-      "signature": "85 C0 78 ?? 83 7D ?? 00 74 ?? 83 3D ?? ?? ?? ?? 02 BB 05 00 07 80",
-      "offsetFromMatch": 8,
-      "expectedByteAtOffset": "74",
-      "patchCode": "jmpshort",
-      "target": "CEnforcementCore::GetInstanceOfTSLicense"
-    },
-    "singleUser": {
-      "signature": "48 FF 15 ?? ?? ?? ?? 0F 1F 44 00 00 85 C0 0F 84",
-      "offsetFromMatch": 0,
-      "expectedByteAtOffset": "48 FF 15",
-      "patchCode": "mov_eax_1_nop_2",
-      "patchBytes": "B8 01 00 00 00 90 90",
-      "target": "CSessionArbitrationHelper::IsSingleSessionPerUserEnabled 调用点"
-    },
-    "defPolicy": {
-      "signature": "44 8B 87 3C 06 00 00 44 8B 8F 38 06 00 00 45 3B C1 75",
-      "offsetFromMatch": 7,
-      "expectedByteAtOffset": "44 8B 8F 38 06 00 00 45 3B C1 75",
-      "patchCode": "CDefPolicy_Query_r9d_rdi_jmp",
-      "patchBytes": "C7 87 38 06 00 00 00 01 00 00 EB",
-      "target": "CDefPolicy::Query"
-    },
-    "slInit": {
-      "signature": "BB 57 00 07 80 E9 ?? 00 00 00 39 1D ?? ?? ?? 00 75 ?? E8 ?? ?? ?? 00",
-      "bInitializedRva": "RawToRva(m+16) + Int32(m+12)",
-      "slInitRva": "RawToRva(m+23) + Int32(m+19)",
-      "variableDeltas": {
-        "bInitialized": "0x00", "bServerSku": "0x04", "lMaxUserSessions": "0x08",
-        "bAppServerAllowed": "0x10", "bRemoteConnAllowed": "0x1C",
-        "bMultimonAllowed": "0x20", "ulMaxDebugSessions": "0x28", "bFUSEnabled": "0x2C"
-      },
-      "target": "CSLQuery::Initialize"
-    }
-  },
-  "verifiedTermsrv": {
-    "10.0.26100.9949": {
-      "sha256": "78A3819896BD4A43D696E41A7E7610213E2B4E686D27D5B092869DBCB36910C7",
-      "verifiedDate": "2026-12-17",
-      "verification": "补丁点字节与 zhibo0502 实测（26100.9818 profile，真实远程登录验证）逐位一致；且本机 termsrv SHA256 与其记录哈希相同",
-      "offsets": {
-        "localOnly": "9FA61",
-        "singleUser": "AC5DB",
-        "defPolicy": "A977D",
-        "slInit": "C0798"
-      },
-      "slInitRvas": {
-        "bInitialized": "135350", "bServerSku": "135354", "lMaxUserSessions": "135358",
-        "bAppServerAllowed": "135360", "bRemoteConnAllowed": "13536C",
-        "bMultimonAllowed": "135370", "ulMaxDebugSessions": "135378", "bFUSEnabled": "13537C"
-      },
-      "expectedPatchedBytes": {
-        "localOnly": "EB",
-        "singleUser": "B8 01 00 00 00 90 90",
-        "defPolicy": "C7 87 38 06 00 00 00 01 00 00 EB",
-        "slInitStub": "48 B8"
-      }
-    },
-    "10.0.26100.9818": {
-      "source": "community ini + zhibo0502 live verification",
-      "sha256": "78A3819896BD4A43D696E41A7E7610213E2B4E686D27D5B092869DBCB36910C7",
-      "note": "zhibo0502 记录的文件版本字符串(9818)与其哈希对应文件和本机 9949 相同；以哈希为准"
-    },
-    "10.0.26100.9444": { "source": "community ini + zhibo0502", "sha256": "5EF166D8F742C318B8586E29D0E96920987DD401B9C517B09C4F6C6AA122DD1C" },
-    "10.0.26100.9549": { "source": "community ini + zhibo0502", "sha256": "E40261E4EE89F4DC9B4A3EA23B53631AAC2868D533A3930B92A9C821A2BF9456" }
-  }
+﻿{
+    "schema":  1,
+    "updatedAt":  "2026-12-17",
+    "wrapper":  {
+                    "name":  "RDP Wrapper Library (sebaxakerhtc mod)",
+                    "sourceRepo":  "https://github.com/sebaxakerhtc/rdpwrap",
+                    "releaseTag":  "v1.8.6.1",
+                    "zipUrl":  "https://github.com/sebaxakerhtc/rdpwrap/releases/download/v1.8.6.1/RDPWrapMod-v1.8.6.1.zip",
+                    "zipSha256":  "F3BFDF31924A46922E81C85CF8C61041900783C005A244344D973505B092282E",
+                    "rdpwInstExeSha256":  "645DF026AB025BB7D75E8CA1B2D4EF2BB217B479D7E468321ADAE5077413A809",
+                    "extraction":  {
+                                       "method":  "PE .rsrc RCDATA named resources (no third-party exe execution)",
+                                       "resourceName":  "RDPW64",
+                                       "note":  "DATA_ENTRY.OffsetToData 为镜像基址 RVA；目录/名称指针为 .rsrc 相对偏移"
+                                   },
+                    "rdpwrapDll":  {
+                                       "fileVersion":  "1.7.4.0",
+                                       "productName":  "RDP Host Support",
+                                       "fileDescription":  "Terminal Services Wrapper Library",
+                                       "size":  117248,
+                                       "sha256":  "75FB4394EF5B8D1E7C74DFC61424101582ECDC406060CAA9D66ADEA2AC8B37F8",
+                                       "bundledAt":  "data/bin/rdpwrap.dll"
+                                   },
+                    "installerCli":  {
+                                         "-i":  "install (Program Files)",
+                                         "-i -s":  "install (System32)",
+                                         "-i -o":  "online ini",
+                                         "-u":  "uninstall",
+                                         "-u -k":  "uninstall keep settings",
+                                         "-w [url]":  "update ini",
+                                         "-r":  "restart TermService",
+                                         "sourceRef":  "sebaxakerhtc/rdpwrap src-installer/RDPWInst.dpr (RDP Wrapper Library v1.7.4 / Installer v2.6)"
+                                     }
+                },
+    "alternativeInstaller":  {
+                                 "releaseTag":  "v1.8.9.9",
+                                 "exeUrl":  "https://github.com/sebaxakerhtc/rdpwrap/releases/download/v1.8.9.9/RDPW_Installer.exe",
+                                 "exeSha256":  "932BCF6C68E34FB99FFAFB5AE62A1473FE761D961034CB5630DC3A9BA9155CCB",
+                                 "warning":  "GUID 命名 RCDATA 资源（内容疑似压缩）；无参调用曾触发卸载流程（2026-12-17 实测）。本工具不执行该 exe；如需资源提取需先逆向其解包逻辑。"
+                             },
+    "communityIni":  {
+                         "repo":  "sebaxakerhtc/rdpwrap.ini",
+                         "rawUrl":  "https://raw.githubusercontent.com/sebaxakerhtc/rdpwrap.ini/master/rdpwrap.ini",
+                         "bundledPath":  "data/rdpwrap.ini",
+                         "bundledSha256":  "E7FEE479D5F85390FE7AD3384ACD893C4401456D81C4AC99BEA7CB89E6D84002",
+                         "bundledUpdated":  "2026-11-16",
+                         "note":  "整个文件替换式更新（勿只追加单节）；[PatchCodes] 字典必须完整"
+                     },
+    "patchPatterns":  {
+                          "localOnly":  {
+                                            "signature":  "85 C0 78 ?? 83 7D ?? 00 74 ?? 83 3D ?? ?? ?? ?? 02 BB 05 00 07 80",
+                                            "offsetFromMatch":  8,
+                                            "expectedByteAtOffset":  "74",
+                                            "patchCode":  "jmpshort",
+                                            "target":  "CEnforcementCore::GetInstanceOfTSLicense"
+                                        },
+                          "singleUser":  {
+                                             "signature":  "4C 8B C0 8D 57 40 48 8D 4D 90 48 FF 15 ?? ?? ?? ?? 0F 1F 44 00 00 85 C0 0F 84",
+                                             "offsetFromMatch":  10,
+                                             "expectedByteAtOffset":  "48 FF 15",
+                                             "patchCode":  "mov_eax_1_nop_2",
+                                             "patchBytes":  "B8 01 00 00 00 90 90",
+                                             "target":  "CSessionArbitrationHelper::IsSingleSessionPerUserEnabled 调用点"
+                                         },
+                          "defPolicy":  {
+                                            "signature":  "44 8B 87 3C 06 00 00 44 8B 8F 38 06 00 00 45 3B C1 75",
+                                            "offsetFromMatch":  7,
+                                            "expectedByteAtOffset":  "44 8B 8F 38 06 00 00 45 3B C1 75",
+                                            "patchCode":  "CDefPolicy_Query_r9d_rdi_jmp",
+                                            "patchBytes":  "C7 87 38 06 00 00 00 01 00 00 EB",
+                                            "target":  "CDefPolicy::Query"
+                                        },
+                          "slInit":  {
+                                         "signature":  "BB 57 00 07 80 E9 ?? 00 00 00 39 1D ?? ?? ?? 00 75 ?? E8 ?? ?? ?? 00",
+                                         "bInitializedRva":  "RawToRva(m+16) + Int32(m+12)",
+                                         "slInitRva":  "RawToRva(m+23) + Int32(m+19)",
+                                         "variableDeltas":  {
+                                                                "bInitialized":  "0x00",
+                                                                "bServerSku":  "0x04",
+                                                                "lMaxUserSessions":  "0x08",
+                                                                "bAppServerAllowed":  "0x10",
+                                                                "bRemoteConnAllowed":  "0x1C",
+                                                                "bMultimonAllowed":  "0x20",
+                                                                "ulMaxDebugSessions":  "0x28",
+                                                                "bFUSEnabled":  "0x2C"
+                                                            },
+                                         "target":  "CSLQuery::Initialize"
+                                     }
+                      },
+    "verifiedTermsrv":  {
+                            "10.0.26100.9818":  {
+                                                    "numericVersion":  "10.0.26100.9818",
+                                                    "stringVersion":  "10.0.26100.9949 (WinBuild.160101.0800)",
+                                                    "sha256":  "78A3819896BD4A43D696E41A7E7610213E2B4E686D27D5B092869DBCB36910C7",
+                                                    "verifiedDate":  "2026-12-17",
+                                                    "verification":  "补丁点字节与 zhibo0502 实测（真实远程登录验证）逐位一致；zhibo0502 记录的同版本哈希与本机文件相同",
+                                                    "offsets":  {
+                                                                    "localOnly":  "9FA61",
+                                                                    "singleUser":  "AC5DB",
+                                                                    "defPolicy":  "A977D",
+                                                                    "slInit":  "C0798"
+                                                                },
+                                                    "slInitRvas":  {
+                                                                       "bInitialized":  "135350",
+                                                                       "bServerSku":  "135354",
+                                                                       "lMaxUserSessions":  "135358",
+                                                                       "bAppServerAllowed":  "135360",
+                                                                       "bRemoteConnAllowed":  "13536C",
+                                                                       "bMultimonAllowed":  "135370",
+                                                                       "ulMaxDebugSessions":  "135378",
+                                                                       "bFUSEnabled":  "13537C"
+                                                                   },
+                                                    "expectedPatchedBytes":  {
+                                                                                 "localOnly":  "EB",
+                                                                                 "singleUser":  "B8 01 00 00 00 90 90",
+                                                                                 "defPolicy":  "C7 87 38 06 00 00 00 01 00 00 EB",
+                                                                                 "slInitStub":  "48 B8"
+                                                                             },
+                                                    "notes":  [
+                                                                  "Wrapper 版本匹配读取 PE 数值字段(dwFileVersionMS/LS)，ini 节键 = 数值版本 10.0.26100.9818",
+                                                                  "版本资源字符串表(10.0.26100.9949)仅显示用，与数值可不一致；本文件两者并存",
+                                                                  "社区 ini 已收录 [10.0.26100.9818]，捆绑数据库即可覆盖本机"
+                                                              ]
+                                                },
+                            "10.0.26100.9444":  {
+                                                    "source":  "community ini + zhibo0502",
+                                                    "sha256":  "5EF166D8F742C318B8586E29D0E96920987DD401B9C517B09C4F6C6AA122DD1C"
+                                                },
+                            "10.0.26100.9549":  {
+                                                    "source":  "community ini + zhibo0502",
+                                                    "sha256":  "E40261E4EE89F4DC9B4A3EA23B53631AAC2868D533A3930B92A9C821A2BF9456"
+                                                }
+                        }
 }

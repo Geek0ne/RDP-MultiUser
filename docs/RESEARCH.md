@@ -1,7 +1,7 @@
 # 研究文档：Windows 客户端版多用户并发远程桌面（RDP Multi-Session）
 
 > 项目：RDP-MultiUser · 研究阶段记录 · 2026-12-17
-> 目标系统：Windows 10/11 专业版等非 Server 客户端 SKU（本机实测：Windows 10 Pro for Workstations 26H2，OS Build 26300.9974，termsrv.dll 10.0.26100.9949，x64）
+> 目标系统：Windows 10/11 专业版等非 Server 客户端 SKU（本机实测：Windows 10 Pro for Workstations 26H2，OS Build 26300.9974，termsrv.dll 数值版本 10.0.26100.9818 / 字符串版本 10.0.26100.9949，x64）
 
 ---
 
@@ -107,6 +107,7 @@ bFUSEnabled.x64=13537C
 | SLInit | `CSLQuery::Initialize` 入口打 FARJMP 桩（`48 B8 <addr> 50 C3`） | 钩子先跑原函数，再覆写全局变量 | `bServerSku=0`、`bRemoteConnAllowed=1`、`bFUSEnabled=1`、`bAppServerAllowed=1`、`lMaxUserSessions` 等按 ini 设定 |
 
 版本匹配 = termsrv.dll **文件版本四段精确匹配**（`wsprintfA(Sect,"%d.%d.%d.%d",...)`）。
+> 注意：匹配键是 PE 版本资源的**数值字段**（VS_FIXEDFILEINFO 的 dwFileVersionMS/LS），不是字符串表。本机 termsrv.dll 数值版本 = 10.0.26100.9818（ini 查找键），字符串表 = "10.0.26100.9949 (WinBuild.160101.0800)"，二者可以不同。
 节不存在 → 不打补丁 → 单会话（RDPConf 显示 `not supported`）。
 
 ## 4. 组件选型
@@ -124,7 +125,7 @@ bFUSEnabled.x64=13537C
 
 ## 5. OffsetFinder：动态偏移量生成（本项目核心）
 
-社区 ini 只覆盖到部分版本（本机 termsrv **10.0.26100.9949** 不在其中，最新 26100 系为 9818）。
+社区 ini 只覆盖到部分版本。本机 termsrv **数值版本 10.0.26100.9818** 已被社区收录（字符串版本 9949 仅是显示差异）；当数值版本超前于社区数据库时（历史上发生过），需要本节动态生成能力。
 VoidyV/RDPWrapper-AutoUpdater 与 zhibo0502/rdp-wrapper-hotpatch 证明：**签名扫描 + 字节校验**
 可以为任意 26100.x 版本生成正确配置。本工具将其工程化：
 
@@ -133,7 +134,7 @@ VoidyV/RDPWrapper-AutoUpdater 与 zhibo0502/rdp-wrapper-hotpatch 证明：**签�
 | 补丁点 | 特征签名 | 偏移推导 | 补丁点处期望原始字节 |
 |---|---|---|---|
 | LocalOnly | `85 C0 78 ?? 83 7D ?? 00 74 ?? 83 3D ?? ?? ?? ?? 02 BB 05 00 07 80` | match+8 | `74` |
-| SingleUser | `48 FF 15 ?? ?? ?? ?? 0F 1F 44 00 00 85 C0 0F 84` | match+0 | `48 FF 15`（call 形态） |
+| SingleUser | `4C 8B C0 8D 57 40 48 8D 4D 90 48 FF 15 ?? ?? ?? ?? 0F 1F 44 00 00 85 C0 0F 84` | match+10 | `48 FF 15`（call 形态） |
 | DefPolicy | `44 8B 87 3C 06 00 00 44 8B 8F 38 06 00 00 45 3B C1 75` | match+7 | `44 8B 8F 38 06 00 00 45 3B C1 75` |
 | SLInit | `BB 57 00 07 80 E9 ?? 00 00 00 39 1D ?? ?? ?? 00 75 ?? E8 ?? ?? ?? 00` | bInitRva=RVA(m+16)+Int32(m+12)；SLInitOff=RAW(RVA(m+23)+Int32(m+19)) | — |
 
@@ -159,7 +160,7 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
 | DefPolicy | `A977D` | `A977D` ✓ | `44 8B 8F 38 06 00 00 45 3B C1 75` | 完全一致 ✓ |
 | SLInit | `C0798` / bInit `135350` | `C0798` / `135350` ✓ | — | `40 57 48 81 EC A0 05 00 00 ...`（CSLQuery::Initialize 序言）✓ |
 
-> 佐证：zhibo0502 仓库记录的 "10.0.26100.9818" termsrv SHA256 为
+> 佐证：zhibo0502 仓库记录的 "10.0.26100.9818"（数值版本）termsrv SHA256 为
 > `78A3819896BD4A43D696E41A7E7610213E2B4E686D27D5B092869DBCB36910C7`，
 > 与本机 9949 的 termsrv.dll **哈希完全相同**——即本机这份 DLL 正是其真实登录验证过的同一文件
 > （其版本字符串标注与文件版本存在出入，以哈希为准）。
