@@ -10,6 +10,11 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyProduct("RDP-MultiUser")]
+[assembly: System.Reflection.AssemblyDescription("Multi-user concurrent RDP for Windows client SKUs (RDP Wrapper based)")]
+[assembly: System.Reflection.AssemblyCompany("Geek0ne")]
 namespace RDPMultiUser
 {
     internal static class Program
