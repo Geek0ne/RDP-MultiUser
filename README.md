@@ -142,5 +142,8 @@ RDP-MultiUser/
 
 ## 已验证环境
 
-- Windows 10 Pro for Workstations 26H2（OS Build 26300.9974），termsrv 数值版本 10.0.26100.9818
-  （字符串版本 10.0.26100.9949），x64 —— 活体验证 17/17 通过（2026-12-17）。
+- Windows 10 Pro for Workstations 26H2（OS Build 26300.9974），x64。
+- termsrv 数值版本 **10.0.26100.10248**（字符串版本 10.0.26100.9949）：由 26100.9818 经 Windows 更新升级，
+  开机自愈自动扫描生成偏移，活体验证 **17/17**（`scan+known-good` 交叉校验）。
+- 实战验证（2026-12-17/18）：Windows 更新 + 重启后自愈链路自动通过；`GOV\HR`（控制台）与 `GOV\GPT`
+  （RDP 172.30.24.36）双用户会话并发 `Active`；磁盘 termsrv 始终未被修改，系统其它功能不受影响。
