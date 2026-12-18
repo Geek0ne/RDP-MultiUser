@@ -266,4 +266,4 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
 - sebaxakerhtc/rdpwrap（维护分支，RDP Wrapper v1.7.4）+ sebaxakerhtc/rdpwrap.ini（社区数据库）
 - zhibo0502/rdp-wrapper-hotpatch（版本门禁 + 活字节校验 + SYSTEM 重放，26100.9444/9549/9818 实测）
 - VoidyV/RDPWrapper-AutoUpdater（签名扫描动态生成 ini，MIT，纯文本可审计）
-- 本机研究快照：`research/refs/`（源码、ini、脚本原文）
+- 本机研究快照：`research/refs/`（源码、ini 等文本证据；参考脚本与第三方二进制本地留档、未入库）

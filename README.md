@@ -88,26 +88,33 @@ cd src
 ```
 RDP-MultiUser/
 ├── src/
-│   ├── RDP-MultiUser.ps1        # CLI（Status/Install/Refresh/Verify/Uninstall/...）
-│   └── lib/
-│       ├── PE.ps1               # PE 解析 / .rsrc 资源遍历
-│       ├── RdpwResource.ps1     # rdpwrap.dll 资源提取（不运行第三方 exe）
-│       ├── OffsetFinder.ps1     # 签名扫描 → ini 节生成（核心）
-│       ├── IniReader.ps1        # rdpwrap.ini 解析 / 补丁计划
-│       ├── RdpStatus.ps1        # 状态诊断
-│       ├── WrapperSetup.ps1     # ServiceDll / 终端服务配置 / 防火墙 / 服务重启
-│       ├── LiveVerify.ps1       # 内存活体验证（SeDebugPrivilege + ReadProcessMemory）
-│       ├── StateStore.ps1       # 备份 / 清单 / 还原
-│       └── SelfHeal.ps1         # 自愈计划任务
+│   ├── RDP-MultiUser.ps1          # CLI（Status/Install/Refresh/Verify/Uninstall/...）
+│   ├── lib/
+│   │   ├── PE.ps1                 # PE 解析 / .rsrc 资源遍历
+│   │   ├── RdpwResource.ps1       # rdpwrap.dll 资源提取（不运行第三方 exe）
+│   │   ├── OffsetFinder.ps1       # 签名扫描 → ini 节生成（核心）
+│   │   ├── IniReader.ps1          # rdpwrap.ini 解析 / 补丁计划
+│   │   ├── RdpStatus.ps1          # 状态诊断
+│   │   ├── WrapperSetup.ps1       # ServiceDll / 终端服务配置 / 防火墙 / 服务重启
+│   │   ├── LiveVerify.ps1         # 内存活体验证（SeDebugPrivilege + ReadProcessMemory）
+│   │   ├── StateStore.ps1         # 备份 / 清单 / 还原
+│   │   └── SelfHeal.ps1           # 自愈计划任务
+│   └── gui/                       # 图形界面（C# WinForms，单文件 EXE）
+│       ├── RDPMultiUser.cs        # 主程序：内嵌资源释放 + 引擎调用 + WinForms 界面
+│       ├── Generate-Resources.ps1 # 生成内嵌资源 EmbeddedResources.g.cs
+│       ├── build.ps1              # csc 编译
+│       └── app.manifest           # requireAdministrator（自动提权）
 ├── data/
-│   ├── rdpwrap.ini              # 社区数据库捆绑（sebaxakerhtc/rdpwrap.ini，Updated=2026-11-16）
-│   ├── known-good.json          # 组件哈希固定 + 签名/补丁模式 + 已验证版本记录
-│   └── bin/rdpwrap.dll          # rdpwrap.dll 1.7.4.0（SHA256 固定）
-├── tests/                       # OffsetFinder 测试（35 项）+ Run-All
+│   ├── rdpwrap.ini                # 社区数据库捆绑（sebaxakerhtc/rdpwrap.ini，Updated=2026-11-16）
+│   ├── known-good.json            # 组件哈希固定 + 签名/补丁模式 + 已验证版本记录
+│   └── bin/rdpwrap.dll            # rdpwrap.dll 1.7.4.0（SHA256 固定）
+├── dist/
+│   └── RDP-MultiUser.exe          # 单文件独立 EXE（内嵌全部资源，免仓库运行）
+├── tests/                         # OffsetFinder 测试（35 项）+ Run-All
 ├── docs/
-│   ├── RESEARCH.md              # 研究文档（机制/选型/实证/事件记录）
-│   └── VERIFICATION.md          # 用户验证指南
-└── research/refs/               # 上游源码与社区配置快照（证据）
+│   ├── RESEARCH.md                # 研究文档（机制/选型/实证/事件记录）
+│   └── VERIFICATION.md            # 用户验证指南
+└── research/refs/                 # 上游源码/配置快照（脚本与第三方二进制本地留档，未入库）
 ```
 
 ## 组件与许可
