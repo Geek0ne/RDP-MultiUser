@@ -1,9 +1,22 @@
 # RDP-MultiUser — Windows 客户端版多用户并发远程桌面工具
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/Geek0ne/RDP-MultiUser)](https://github.com/Geek0ne/RDP-MultiUser/releases/latest)
+
 让 **Windows 10/11 客户端 SKU**（专业版 / 专业工作站版 / 企业版 / Home）支持**多用户同时远程桌面登录**，
 不修改磁盘上的 `termsrv.dll`、不破坏 SFC 完整性、完全可逆。
 
 > 研究过程与机制分析见 [docs/RESEARCH.md](docs/RESEARCH.md)；用户验证步骤见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+## 下载
+
+**[⬇ 最新版 RDP-MultiUser.exe](https://github.com/Geek0ne/RDP-MultiUser/releases/latest)** —— 单文件、免安装（约 0.3 MB，内嵌全部运行资源），
+双击运行、按提示提权即可；Release 页附 SHA256 校验值。也可 `--run Status|Verify|...` 无头调用。
+
+| 运行方式 | 说明 |
+|---|---|
+| [Release EXE](https://github.com/Geek0ne/RDP-MultiUser/releases/latest)（推荐） | 即用；资源释放到 `%ProgramData%\RDP-MultiUser\app`，移动/删除 EXE 不影响已装服务 |
+| 仓库脚本 | `src\RDP-MultiUser.ps1 <命令>`（PowerShell 5.1+） |
 
 ## 原理（一句话）
 
@@ -134,6 +147,10 @@ RDP-MultiUser/
 - **更新后变回单会话？** termsrv 新版本不在 ini → 运行 `Refresh`（或等每日自愈任务）。
 - **`Listener state: not supported`？** ini 缺当前版本节 → `Refresh` 动态生成。
 - **Server 版？** 不适用（预检会拒绝）——Server 自带 RDS 多会话。
+- **支持域账户 / 加域设备吗？** 支持。本工具只改 termsrv 会话限制，不触碰认证层（LSA/SAM/AD）：
+  域账户按普通 RDP 登录即可（目标机需能联到域控或缓存凭据可用，且账户有 RDP 权限——
+  加入目标机 `Remote Desktop Users` 组或由 GPO 授予）；域加入的客户端 SKU 可正常安装
+  （Server/域控被预检拒绝）。域 GPO 若统一管理 RDP 策略，以 GPO 为准。
 - **移动/删除了 EXE 或项目目录？** 不影响——单文件 EXE 把资源释放到固定的
   `%ProgramData%\RDP-MultiUser\app`，自愈任务也指向该路径；GUI 启动时自动修正旧任务路径。
   如果只用 PowerShell 脚本方式（`src\RDP-MultiUser.ps1`）且移动了仓库，才需要手动运行
