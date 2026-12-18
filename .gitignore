@@ -1,6 +1,8 @@
-# 研究材料中的大二进制/压缩包（本地留档，不入库）
-research/refs/*.zip
+# 研究材料：脚本与第三方二进制/压缩包本地留档，不入库（源码/ini 快照保留）
+research/refs/*.ps1
 research/refs/*.exe
+research/refs/*.zip
+research/refs/rdpwrap-mod-v1861/
 research/refs/rdpwrap-v162-extracted/
 research/refs/sebaxakerhtc-rdpwrap.ini
 
