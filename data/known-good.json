@@ -1,6 +1,6 @@
 ﻿{
     "schema":  1,
-    "updatedAt":  "2026-12-17",
+    "updatedAt":  "2026-12-18",
     "wrapper":  {
                     "name":  "RDP Wrapper Library (sebaxakerhtc mod)",
                     "sourceRepo":  "https://github.com/sebaxakerhtc/rdpwrap",
@@ -129,6 +129,39 @@
                             "10.0.26100.9549":  {
                                                     "source":  "community ini + zhibo0502",
                                                     "sha256":  "E40261E4EE89F4DC9B4A3EA23B53631AAC2868D533A3930B92A9C821A2BF9456"
-                                                }
+                                                },
+                            "10.0.26100.10248":  {
+                                                     "numericVersion":  "10.0.26100.10248",
+                                                     "stringVersion":  "10.0.26100.9949 (WinBuild.160101.0800)",
+                                                     "sha256":  "8B04ACB1B043A5E9AB80660BA32017520D2D82CB3AC936F2BA356A8BADD858CF",
+                                                     "verifiedDate":  "2026-12-18",
+                                                     "verification":  "Windows 更新（26100.9818→10248，字符串版本不变）替换 termsrv 后，开机自愈动态扫描生成偏移；签名扫描+期望字节校验，活体验证 17/17 通过；HR（控制台）+ GPT（RDP）双用户并发 Active",
+                                                     "offsets":  {
+                                                                     "localOnly":  "9FDB1",
+                                                                     "singleUser":  "AC92B",
+                                                                     "defPolicy":  "A9ACD",
+                                                                     "slInit":  "C0AE8"
+                                                                 },
+                                                     "slInitRvas":  {
+                                                                        "bInitialized":  "135350",
+                                                                        "bServerSku":  "135354",
+                                                                        "lMaxUserSessions":  "135358",
+                                                                        "bAppServerAllowed":  "135360",
+                                                                        "bRemoteConnAllowed":  "13536C",
+                                                                        "bMultimonAllowed":  "135370",
+                                                                        "ulMaxDebugSessions":  "135378",
+                                                                        "bFUSEnabled":  "13537C"
+                                                                    },
+                                                     "expectedPatchedBytes":  {
+                                                                                  "localOnly":  "EB",
+                                                                                  "singleUser":  "B8 01 00 00 00 90 90",
+                                                                                  "defPolicy":  "C7 87 38 06 00 00 00 01 00 00 EB",
+                                                                                  "slInitStub":  "48 B8"
+                                                                              },
+                                                     "notes":  [
+                                                                   "Windows 更新替换 termsrv 后由 OffsetFinder 扫描生成，自愈链路实战验证（BootTrigger 开机 + 每日 03:00 双触发均通过）",
+                                                                   "SLInit 变量基址与 9818 相同（135350）；补丁点偏移随构建微调（LocalOnly 9FA61→9FDB1、SingleUser AC5DB→AC92B、DefPolicy A977D→A9ACD、SLInit C0798→C0AE8）"
+                                                               ]
+                                                 }
                         }
 }
