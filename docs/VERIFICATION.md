@@ -21,14 +21,14 @@ Copy-Item dist\RDP-MultiUser.exe "$env:TEMP\RDP-Test\Tool.exe"
 
 ## 0. 准备（一次性）
 
-1. **确认两个带密码的账户**（本机已有 `GPT`、`HR`；密码必须非空，RDP 默认不接受空密码）：
+1. **确认两个带密码的账户**（例如 `user1`、`user2`；密码必须非空，RDP 默认不接受空密码）：
    ```powershell
-   net user GPT          # 查看账户状态/密码策略
-   net localgroup "Remote Desktop Users" GPT /add    # 授权远程桌面（管理员默认可以）
-   net localgroup "Remote Desktop Users" HR /add
+   net user user1        # 查看账户状态/密码策略
+   net localgroup "Remote Desktop Users" user1 /add  # 授权远程桌面（管理员默认可以）
+   net localgroup "Remote Desktop Users" user2 /add
    ```
 
-   > 本机实测（2026-12-17）：`GPT`、`HR` 均已在 `Administrators` 组（默认允许远程桌面），
+   > 实测（2026-12-17）：两个测试账户均已在 `Administrators` 组（默认允许远程桌面），
    > 上面的加组命令为幂等操作，可跳过；`qwinsta` 中两账户均已出现过 RDP 会话，登录通路正常。
 2. **确认 RDP 开启**：`Status` 应显示 `fDenyTSConnections=0`、`3389 监听: True`。
 3. **记下本机 IP**：`ipconfig`（例如 192.168.x.x）。
@@ -36,20 +36,20 @@ Copy-Item dist\RDP-MultiUser.exe "$env:TEMP\RDP-Test\Tool.exe"
 ## 1. 核心验证：两台机器（或本机回环）并发登录
 
 ### 方式 A：另一台电脑
-1. 机器 1：`mstsc /v:<本机IP>` → 用 **GPT** 登录 → **保持窗口不关**（最小化即可）。
-2. 机器 2（或同机不同用户）：`mstsc /v:<本机IP>` → 登录 **HR**
+1. 机器 1：`mstsc /v:<本机IP>` → 用 **user1** 登录 → **保持窗口不关**（最小化即可）。
+2. 机器 2（或同机不同用户）：`mstsc /v:<本机IP>` → 登录 **user2**
    （若提示凭据，选"更多选择 → 使用其他账户"）。
 3. 回到本机 PowerShell：
    ```powershell
    qwinsta
    ```
-   **判定**：应看到 GPT 与 HR 各一个 `RDP-Tcp#N` 会话，状态 `Active`。
+   **判定**：应看到 user1 与 user2 各一个 `RDP-Tcp#N` 会话，状态 `Active`。
 
 ### 方式 B：只有这一台机器（回环）
-1. 当前控制台会话下打开第一个 mstsc：`mstsc /v:localhost` → GPT 登录。
-2. 以 HR 身份再开一个 mstsc（runas）：
+1. 当前控制台会话下打开第一个 mstsc：`mstsc /v:localhost` → user1 登录。
+2. 以 user2 身份再开一个 mstsc（runas）：
    ```powershell
-   runas /user:HR powershell
+   runas /user:user2 powershell
    # 在弹出的窗口里：mstsc /v:localhost
    ```
 3. `qwinsta` → 两个 RDP 会话 `Active`。

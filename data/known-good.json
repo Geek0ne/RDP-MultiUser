@@ -135,7 +135,7 @@
                                                      "stringVersion":  "10.0.26100.9949 (WinBuild.160101.0800)",
                                                      "sha256":  "8B04ACB1B043A5E9AB80660BA32017520D2D82CB3AC936F2BA356A8BADD858CF",
                                                      "verifiedDate":  "2026-12-18",
-                                                     "verification":  "Windows 更新（26100.9818→10248，字符串版本不变）替换 termsrv 后，开机自愈动态扫描生成偏移；签名扫描+期望字节校验，活体验证 17/17 通过；HR（控制台）+ GPT（RDP）双用户并发 Active",
+                                                     "verification":  "Windows 更新（26100.9818→10248，字符串版本不变）替换 termsrv 后，开机自愈动态扫描生成偏移；签名扫描+期望字节校验，活体验证 17/17 通过；user2（控制台）+ user1（RDP）双用户并发 Active",
                                                      "offsets":  {
                                                                      "localOnly":  "9FDB1",
                                                                      "singleUser":  "AC92B",

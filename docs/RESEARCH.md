@@ -256,8 +256,8 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
 - 自愈任务终态注册（BootTrigger 延迟 PT2M + 每日 03:00，SYSTEM/最高权限）手动触发：
   LastTaskResult=0，日志 `Refresh: 配置一致且补丁已生效，无需操作`；
 - 防火墙：3 条 RDP 入站规则 Enabled、Profile=Any（本机网络配置文件为 Public，仍被覆盖）；
-- 验证账户：`GOV\GPT` / `GOV\HR` 均为 Administrators（默认允许 RDP）；LocalSessionManager 事件证实
-  双用户 RDP-Tcp 会话共存（GPT id=2，15:44 自远程 172.30.24.36 重连成功；HR id=6 本地连接）——
+- 验证账户：`TESTPC\user1` / `TESTPC\user2` 均为 Administrators（默认允许 RDP）；LocalSessionManager 事件证实
+  双用户 RDP-Tcp 会话共存（user1 id=2，15:44 自远程客户端重连成功；user2 id=6 本地连接）——
   机器级 RDP 通路与多会话共存已有事件级证据，登录链路正常。
 
 ### 10.5 Windows 更新实战验证（2026-12-17 夜 → 12-18）
@@ -266,7 +266,7 @@ bMultimonAllowed+0x20, ulMaxDebugSessions+0x28, bFUSEnabled+0x2C`。
   替换 **10.0.26100.9818 → 10.0.26100.10248**（新 SHA256 8B04ACB1…，字符串版本仍 9949，社区库当时未覆盖）；
   OffsetFinder 签名扫描 + 期望字节校验动态生成 10248 节（`scan(byte-verified)`），重启 TermService → 活体 **17/17**；
 - 12-18 03:00 每日自愈：10248 配置一致、补丁已生效，无需操作；
-- 重启后 `GOV\HR`（控制台 id=1）与 `GOV\GPT`（RDP 172.30.24.36，id=2）**双用户会话持续 Active**；
+- 重启后 `TESTPC\user2`（控制台 id=1）与 `TESTPC\user1`（RDP 远程，id=2）**双用户会话持续 Active**；
 - 将 10248 已验证偏移记入 `known-good.json`（verifiedTermsrv），重建 EXE 后来源升级为 `scan+known-good`
   （交叉校验），活体仍 17/17；
 - **结论**：真实 Windows 更新 + 重启场景下，"自愈 → 动态偏移生成 → 活体验证 → 多用户并发"全链路自动通过；
